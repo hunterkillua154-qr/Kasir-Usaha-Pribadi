@@ -241,7 +241,7 @@ object ExportAndPrinterHelper {
                     FileInputStream(dbFile).use { input ->
                         input.copyTo(out)
                     }
-                } ?: error("Gagal membuka lokasi tujuan backup")
+                } ?: error("Gagal membuka lokasi tujuan backup"); Unit
             }
         }
 
@@ -262,7 +262,7 @@ object ExportAndPrinterHelper {
                     FileOutputStream(dbFile, false).use { out ->
                         input.copyTo(out)
                     }
-                } ?: error("Gagal membaca file backup")
+                } ?: error("Gagal membaca file backup"); Unit
             }
         }
 }
