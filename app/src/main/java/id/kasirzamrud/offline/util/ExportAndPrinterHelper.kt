@@ -173,12 +173,12 @@ object ExportAndPrinterHelper {
         sb.appendLine("Invoice,Tanggal,Metode,Total,Laba Kotor")
         for (item in transactions) {
             val tx = item.transaction
-            sb.appendLine("${tx.invoiceNumber},"${formatDateTimeId(tx.createdAt)}",${tx.paymentMethod},${tx.totalAmount},${tx.grossProfit}")
+            sb.appendLine("${tx.invoiceNumber},\"${formatDateTimeId(tx.createdAt)}\",${tx.paymentMethod},${tx.totalAmount},${tx.grossProfit}")
         }
         sb.appendLine()
         sb.appendLine("Pengeluaran,Kategori,Tanggal,Nominal")
         for (exp in expenses) {
-            sb.appendLine(""${exp.title}",${exp.category},"${formatDateId(exp.dateMillis)}",${exp.amount}")
+            sb.appendLine("\"${exp.title}\",${exp.category},\"${formatDateId(exp.dateMillis)}\",${exp.amount}")
         }
 
         csvFile.writeText("\uFEFF" + sb.toString(), Charsets.UTF_8)
