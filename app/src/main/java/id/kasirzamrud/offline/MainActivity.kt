@@ -6,9 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -18,7 +22,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -75,21 +81,29 @@ fun KasirZamrudRoot(viewModel: PosViewModel) {
                 val backStack by navController.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
 
+                val navigateTab: (PosDestination) -> Unit = { dest ->
+                    if (currentRoute != dest.route) {
+                        navController.navigate(dest.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                }
+
                 Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
                         FloatingBottomNavBar(
                             currentRoute = currentRoute,
-                            onSelect = { dest ->
-                                navController.navigate(dest.route) {
-                                    popUpTo(PosDestination.BERANDA.route) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
+                            onSelect = navigateTab
                         )
                     }
                 ) { innerPadding ->
+                    val bottomSpace = innerPadding.calculateBottomPadding() + 14.dp
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -97,27 +111,50 @@ fun KasirZamrudRoot(viewModel: PosViewModel) {
                     ) {
                         NavHost(
                             navController = navController,
-                            startDestination = PosDestination.BERANDA.route
+                            startDestination = PosDestination.BERANDA.route,
+                            enterTransition = { fadeIn(animationSpec = tween(90)) },
+                            exitTransition = { fadeOut(animationSpec = tween(90)) },
+                            popEnterTransition = { fadeIn(animationSpec = tween(90)) },
+                            popExitTransition = { fadeOut(animationSpec = tween(90)) }
                         ) {
                             composable(PosDestination.BERANDA.route) {
                                 DashboardScreen(
                                     state = state,
-                                    onOpenKasir = { navController.navigate(PosDestination.KASIR.route) },
-                                    onOpenProduk = { navController.navigate(PosDestination.PRODUK.route) },
+                                    bottomPadding = bottomSpace,
+                                    onOpenKasir = { navigateTab(PosDestination.KASIR) },
+                                    onOpenProduk = { navigateTab(PosDestination.PRODUK) },
                                     onLoadSeedDemo = { viewModel.loadDemoSeed() }
                                 )
                             }
                             composable(PosDestination.KASIR.route) {
-                                KasirScreen(viewModel = viewModel, state = state, kasir = kasir)
+                                KasirScreen(
+                                    viewModel = viewModel,
+                                    state = state,
+                                    kasir = kasir,
+                                    bottomPadding = bottomSpace,
+                                    onOpenProduk = { navigateTab(PosDestination.PRODUK) }
+                                )
                             }
                             composable(PosDestination.PRODUK.route) {
-                                ProdukStokScreen(viewModel = viewModel, state = state)
+                                ProdukStokScreen(
+                                    viewModel = viewModel,
+                                    state = state,
+                                    bottomPadding = bottomSpace
+                                )
                             }
                             composable(PosDestination.LAPORAN.route) {
-                                LaporanPengeluaranScreen(viewModel = viewModel, state = state)
+                                LaporanPengeluaranScreen(
+                                    viewModel = viewModel,
+                                    state = state,
+                                    bottomPadding = bottomSpace
+                                )
                             }
                             composable(PosDestination.PENGATURAN.route) {
-                                PengaturanScreen(viewModel = viewModel, state = state)
+                                PengaturanScreen(
+                                    viewModel = viewModel,
+                                    state = state,
+                                    bottomPadding = bottomSpace
+                                )
                             }
                         }
                     }

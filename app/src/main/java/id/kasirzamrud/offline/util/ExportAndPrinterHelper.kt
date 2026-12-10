@@ -33,7 +33,25 @@ object ExportAndPrinterHelper {
             putExtra(Intent.EXTRA_SUBJECT, title)
             putExtra(Intent.EXTRA_TEXT, content)
         }
-        context.startActivity(Intent.createChooser(intent, title))
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, title))
+        }
+    }
+
+    /**
+     * Menyalin foto galeri (produk/logo) ke penyimpanan internal aplikasi agar tetap tampil permanen secara offline.
+     */
+    fun copyUriToInternalFile(context: Context, sourceUri: Uri, prefix: String): String? {
+        return runCatching {
+            val dir = File(context.filesDir, "images").apply { mkdirs() }
+            val dest = File(dir, "$prefix-${System.currentTimeMillis()}.jpg")
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                FileOutputStream(dest).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return null
+            Uri.fromFile(dest).toString()
+        }.getOrNull()
     }
 
     fun exportTextAsPdfAndShare(
@@ -90,7 +108,9 @@ object ExportAndPrinterHelper {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Bagikan $title"))
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "Bagikan $title"))
+        }
     }
 
     /**
@@ -142,7 +162,9 @@ object ExportAndPrinterHelper {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Bagikan Gambar Struk"))
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "Bagikan Gambar Struk"))
+        }
     }
 
     fun exportReportCsvAndShare(
@@ -193,7 +215,14 @@ object ExportAndPrinterHelper {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Bagikan Laporan CSV"))
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "Bagikan Laporan CSV"))
+        }
+    }
+
+    fun isBluetoothEnabled(context: Context): Boolean {
+        val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        return manager?.adapter?.isEnabled == true
     }
 
     /**
@@ -241,7 +270,8 @@ object ExportAndPrinterHelper {
                     FileInputStream(dbFile).use { input ->
                         input.copyTo(out)
                     }
-                } ?: error("Gagal membuka lokasi tujuan backup"); Unit
+                } ?: error("Gagal membuka lokasi tujuan backup")
+                Unit
             }
         }
 
@@ -262,7 +292,16 @@ object ExportAndPrinterHelper {
                     FileOutputStream(dbFile, false).use { out ->
                         input.copyTo(out)
                     }
-                } ?: error("Gagal membaca file backup"); Unit
+                } ?: error("Gagal membaca file backup")
+                Unit
             }
         }
+
+    fun relaunchApp(context: Context) {
+        val pm = context.packageManager
+        val launchIntent = pm.getLaunchIntentForPackage(context.packageName) ?: return
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        context.startActivity(launchIntent)
+        Runtime.getRuntime().exit(0)
+    }
 }

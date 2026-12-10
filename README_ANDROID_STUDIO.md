@@ -9,6 +9,7 @@ Aplikasi kasir (Point of Sale) **100% OFFLINE** untuk usaha pribadi tunggal meng
 ```text
 KasirZamrudOffline/
 ├── settings.gradle.kts
+├── gradle.properties
 ├── build.gradle.kts
 ├── gradle/
 │   └── libs.versions.toml

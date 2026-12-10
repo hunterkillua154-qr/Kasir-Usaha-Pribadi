@@ -18,8 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -27,9 +29,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,27 +41,51 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import id.kasirzamrud.offline.ui.components.BentoCard
-import id.kasirzamrud.offline.ui.theme.AlertRed
+import id.kasirzamrud.offline.ui.components.ConfirmDeleteDialog
 import id.kasirzamrud.offline.ui.theme.ChampagneGold
 import id.kasirzamrud.offline.ui.theme.EmeraldPrimary
 import id.kasirzamrud.offline.ui.viewmodel.PosMainState
 import id.kasirzamrud.offline.ui.viewmodel.PosViewModel
+import id.kasirzamrud.offline.util.ExportAndPrinterHelper
 
 @Composable
-fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
-    var form by remember(state.settings) { mutableStateOf(state.settings) }
+fun PengaturanScreen(
+    viewModel: PosViewModel,
+    state: PosMainState,
+    bottomPadding: Dp = 112.dp
+) {
+    val context = LocalContext.current
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val errorColor = MaterialTheme.colorScheme.error
+
+    var form by remember { mutableStateOf(state.settings) }
+    var taxPercentInput by remember { mutableStateOf(state.settings.taxPercent.toString()) }
+    var confirmClearAction by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(state.settings) {
+        form = state.settings
+        taxPercentInput = state.settings.taxPercent.let {
+            if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
+        }
+    }
 
     val logoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null) form = form.copy(logoUri = uri.toString())
+        if (uri != null) {
+            val savedPath = ExportAndPrinterHelper.copyUriToInternalFile(context, uri, "logo")
+            form = form.copy(logoUri = savedPath ?: uri.toString())
+        }
     }
 
     val backupLauncher = rememberLauncherForActivityResult(
@@ -69,23 +97,51 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) viewModel.restoreDatabase(uri)
+        if (uri != null) {
+            viewModel.restoreDatabase(uri) {
+                ExportAndPrinterHelper.relaunchApp(context)
+            }
+        }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 104.dp),
+        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Pengaturan & Keamanan", style = MaterialTheme.typography.headlineMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Pengaturan & Keamanan", style = MaterialTheme.typography.headlineMedium)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val nextDark = !state.settings.darkMode
+                        val next = form.copy(darkMode = nextDark)
+                        form = next
+                        viewModel.saveSettings(next)
+                    },
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Icon(
+                        imageVector = if (state.settings.darkMode) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(if (state.settings.darkMode) " Terang" else " Gelap")
+                }
+            }
         }
 
         item {
             BentoCard(modifier = Modifier.fillMaxWidth()) {
                 Text("Profil Usaha & Struk", style = MaterialTheme.typography.titleLarge)
                 Row(
-                    modifier = Modifier.padding(vertical = 6.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -104,7 +160,7 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
                             logoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
                     ) {
-                        Text(if (form.logoUri == null) "Pilih Logo Toko dari Galeri" else "Ganti Logo Toko")
+                        Text(if (form.logoUri == null) "Pilih Logo Toko" else "Ganti Logo Toko")
                     }
                 }
                 OutlinedTextField(
@@ -159,10 +215,8 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
-                            value = form.taxPercent.toString(),
-                            onValueChange = {
-                                form = form.copy(taxPercent = it.toDoubleOrNull() ?: 0.0)
-                            },
+                            value = taxPercentInput,
+                            onValueChange = { taxPercentInput = it },
                             label = { Text("Persen (%)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)
@@ -177,8 +231,12 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
                 ) {
                     Text("Mode Gelap")
                     Switch(
-                        checked = form.darkMode,
-                        onCheckedChange = { form = form.copy(darkMode = it) }
+                        checked = state.settings.darkMode,
+                        onCheckedChange = { enabled ->
+                            val next = form.copy(darkMode = enabled)
+                            form = next
+                            viewModel.saveSettings(next)
+                        }
                     )
                 }
 
@@ -197,7 +255,7 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
                 if (form.pinEnabled) {
                     OutlinedTextField(
                         value = form.pinCode,
-                        onValueChange = { if (it.length <= 6) form = form.copy(pinCode = it) },
+                        onValueChange = { if (it.length <= 6) form = form.copy(pinCode = it.filter { ch -> ch.isDigit() }) },
                         label = { Text("PIN (4-6 angka)") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -206,12 +264,27 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
                 }
 
                 Button(
-                    onClick = { viewModel.saveSettings(form) },
+                    onClick = {
+                        when {
+                            form.storeName.isBlank() -> viewModel.showMessage("Nama toko wajib diisi.")
+                            form.pinEnabled && form.pinCode.length !in 4..6 -> viewModel.showMessage("PIN harus 4 sampai 6 angka.")
+                            else -> {
+                                val pct = (taxPercentInput.replace(',', '.').toDoubleOrNull() ?: 0.0).coerceIn(0.0, 100.0)
+                                viewModel.saveSettings(
+                                    form.copy(
+                                        storeName = form.storeName.trim(),
+                                        ownerName = form.ownerName.trim().ifBlank { "Pemilik Toko" },
+                                        taxPercent = pct
+                                    )
+                                )
+                            }
+                        }
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
                 ) {
-                    Text("Simpan Pengaturan")
+                    Text("Simpan Pengaturan", color = Color.White)
                 }
 
                 if (state.settings.pinEnabled) {
@@ -225,25 +298,34 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
 
         item {
             BentoCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Backup, Restore & Demo", style = MaterialTheme.typography.titleLarge)
+                Text("Backup, Restore & Data", style = MaterialTheme.typography.titleLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { backupLauncher.launch("KasirZamrud-Backup.db") },
+                        onClick = { backupLauncher.launch("KasirUsahaPribadi-Backup.db") },
                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
                         modifier = Modifier.weight(1f)
-                    ) { Text("Backup .db") }
+                    ) { Text("Backup .db", color = Color.White) }
                     OutlinedButton(
                         onClick = { restoreLauncher.launch(arrayOf("*/*")) },
                         modifier = Modifier.weight(1f)
                     ) { Text("Restore .db") }
                 }
-                OutlinedButton(
-                    onClick = { viewModel.loadDemoSeed() },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                ) { Text("Muat Data Contoh Demo") }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { confirmClearAction = "seed" },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Muat Data Demo") }
+                    OutlinedButton(
+                        onClick = { confirmClearAction = "empty" },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Kosongkan Data", color = errorColor) }
+                }
             }
         }
 
@@ -253,8 +335,8 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
                 listOf(
                     "Beranda" to listOf(
                         "Omzet Penjualan Hari Ini: Total penjualan hari ini beserta jumlah transaksi dan ringkasan laba kotor.",
-                        "Laba Kotor & Jumlah Transaksi: Dihitung otomatis dari selisih harga jual (setelah diskon) dan modal HPP.",
-                        "Grafik Penjualan 7 Hari: Pantau tren penjualan seminggu terakhir langsung dari layar utama.",
+                        "Laba Kotor & Transaksi Hari Ini: Dihitung otomatis dari selisih harga jual (setelah diskon) dan modal HPP.",
+                        "Grafik Penjualan 7 Hari: Ketuk nama hari di bawah grafik untuk melihat omzet dan jumlah transaksi hari itu.",
                         "Produk Terlaris & Perhatian Stok: Menampilkan barang paling laku serta peringatan stok menipis atau habis."
                     ),
                     "Kasir" to listOf(
@@ -265,26 +347,39 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
                         "Struk Digital & Printer 58mm: Nomor otomatis INV-YYYYMMDD-001, bagikan teks/gambar PNG/PDF atau cetak Bluetooth thermal 58mm."
                     ),
                     "Produk" to listOf(
-                        "CRUD Produk & Kategori: Tambah, cari, filter kategori, ubah, dan hapus produk beserta foto galeri, HPP, harga jual, satuan, dan batas minimum stok.",
+                        "CRUD Produk & Kategori: Tambah, cari, filter kategori, ubah, dan hapus produk beserta foto galeri lokal, HPP, harga jual, satuan, dan batas minimum stok.",
                         "Atur Stok & Label Habis: Tambah stok masuk (restock) atau koreksi manual dengan catatan. Stok 0 otomatis bertanda Habis.",
                         "Riwayat Stok: Mencatat seluruh pergerakan stok dan dapat difilter per produk."
                     ),
                     "Laporan" to listOf(
                         "Periode Laporan: Harian, 7 Hari, Bulanan, dan Rentang Tanggal Kustom.",
                         "Laba Bersih & Rincian: Menampilkan Omzet, HPP, Laba Kotor, Total Pengeluaran, Laba Bersih, rincian metode bayar, dan produk terlaris.",
-                        "Koreksi & Pembatalan Transaksi: Ubah atau batalkan transaksi dengan penyesuaian stok otomatis.",
+                        "Struk, Koreksi & Pembatalan Transaksi: Lihat struk lama, ubah item/diskon/pembayaran, atau batalkan transaksi dengan penyesuaian stok otomatis.",
                         "CRUD Pengeluaran & Ekspor: Catat pengeluaran usaha serta ekspor laporan ke CSV atau PDF."
                     ),
                     "Pengaturan" to listOf(
                         "Profil Usaha & Pajak: Atur logo, nama toko, pemilik, alamat, telepon, footer struk, serta pajak/biaya layanan opsional.",
-                        "Mode Gelap & Kunci PIN: Ganti tema Terang/Gelap dan aktifkan kunci PIN 4-6 angka tanpa login online.",
-                        "Backup & Restore .db Lokal: Simpan dan pulihkan seluruh database SQLite lokal agar data aman saat berganti HP."
+                        "Mode Gelap & Kunci PIN: Ganti tema Terang/Gelap langsung dan aktifkan kunci PIN 4-6 angka tanpa login online.",
+                        "Backup, Restore & Kosongkan Data: Simpan dan pulihkan database SQLite lokal (.db), muat data demo, atau kosongkan data."
                     )
                 )
             }
 
             BentoCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Panduan & Penjelasan Semua Fitur", style = MaterialTheme.typography.titleLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Panduan Semua Fitur", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    OutlinedButton(
+                        onClick = { expandedTab = if (expandedTab == "ALL") null else "ALL" },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(if (expandedTab == "ALL") "Tutup Semua" else "Buka Semua")
+                    }
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     "Ketuk salah satu tab di bawah untuk membaca fungsi lengkap seluruh fitur aplikasi.",
@@ -293,11 +388,11 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 featureGuides.forEachIndexed { idx, (tabTitle, bullets) ->
-                    val isOpen = expandedTab == tabTitle
+                    val isOpen = expandedTab == "ALL" || expandedTab == tabTitle
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { expandedTab = if (isOpen) null else tabTitle }
+                            .clickable { expandedTab = if (expandedTab == tabTitle) null else tabTitle }
                             .padding(vertical = 8.dp)
                     ) {
                         Row(
@@ -308,7 +403,7 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
                             Text(
                                 text = "${idx + 1}. Tab $tabTitle",
                                 fontWeight = FontWeight.SemiBold,
-                                color = EmeraldPrimary
+                                color = primaryAccent
                             )
                             Icon(
                                 imageVector = if (isOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
@@ -333,6 +428,23 @@ fun PengaturanScreen(viewModel: PosViewModel, state: PosMainState) {
             }
         }
     }
+
+    confirmClearAction?.let { action ->
+        ConfirmDeleteDialog(
+            title = if (action == "seed") "Muat Data Contoh Demo?" else "Kosongkan Semua Data?",
+            message = if (action == "seed")
+                "Data contoh demo akan dimuat ke perangkat Anda."
+            else
+                "Seluruh produk, kategori, transaksi, dan pengeluaran akan dihapus bersih.",
+            confirmText = if (action == "seed") "Ya, Muat Demo" else "Ya, Kosongkan",
+            onConfirm = {
+                if (action == "seed") viewModel.loadDemoSeed()
+                else viewModel.clearAllData()
+                confirmClearAction = null
+            },
+            onDismiss = { confirmClearAction = null }
+        )
+    }
 }
 
 @Composable
@@ -340,42 +452,48 @@ fun PinLockScreen(
     storeName: String,
     onSubmitPin: (String) -> Boolean
 ) {
+    val errorColor = MaterialTheme.colorScheme.error
     var pin by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        BentoCard(modifier = Modifier.fillMaxWidth()) {
-            Text(storeName, style = MaterialTheme.typography.headlineMedium)
-            Text("Masukkan PIN untuk membuka kasir", style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(
-                value = pin,
-                onValueChange = {
-                    if (it.length <= 6) {
-                        pin = it
-                        isError = false
-                    }
-                },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                label = { Text("Kode PIN") },
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-            )
-            if (isError) {
-                Text("PIN salah, coba lagi.", color = AlertRed)
-            }
-            Button(
-                onClick = {
-                    if (!onSubmitPin(pin)) isError = true
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text("Buka Aplikasi")
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            BentoCard(modifier = Modifier.fillMaxWidth()) {
+                Text(storeName, style = MaterialTheme.typography.headlineMedium)
+                Text("Masukkan PIN untuk membuka kasir", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = {
+                        if (it.length <= 6) {
+                            pin = it.filter { ch -> ch.isDigit() }
+                            isError = false
+                        }
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    label = { Text("Kode PIN") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                )
+                if (isError) {
+                    Text("PIN salah, coba lagi.", color = errorColor)
+                }
+                Button(
+                    onClick = {
+                        if (!onSubmitPin(pin)) isError = true
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text("Buka Aplikasi", color = Color.White)
+                }
             }
         }
     }

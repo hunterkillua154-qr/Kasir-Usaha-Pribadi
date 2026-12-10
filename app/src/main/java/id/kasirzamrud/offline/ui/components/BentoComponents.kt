@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -50,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.kasirzamrud.offline.ui.theme.AlertRed
 import id.kasirzamrud.offline.ui.theme.ChampagneGold
-import id.kasirzamrud.offline.ui.theme.EmeraldDeep
 import id.kasirzamrud.offline.ui.theme.EmeraldPrimary
 import id.kasirzamrud.offline.util.formatRupiah
 
@@ -69,23 +70,25 @@ fun BentoCard(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && onClick != null) 0.98f else 1f,
-        animationSpec = tween(140),
+        animationSpec = tween(110),
         label = "bentoScale"
     )
+    val shape = RoundedCornerShape(26.dp)
 
     Surface(
         modifier = modifier
             .scale(scale)
+            .clip(shape)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
-                        indication = null,
+                        indication = androidx.compose.material3.ripple(),
                         onClick = onClick
                     )
                 } else Modifier
             ),
-        shape = RoundedCornerShape(26.dp),
+        shape = shape,
         color = if (gradientBrush != null) Color.Transparent else containerColor,
         border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.38f)),
         shadowElevation = 2.dp
@@ -95,7 +98,7 @@ fun BentoCard(
                 .then(
                     if (gradientBrush != null) Modifier.background(gradientBrush) else Modifier
                 )
-                .padding(18.dp),
+                .padding(16.dp),
             content = content
         )
     }
@@ -222,23 +225,26 @@ fun FloatingBottomNavBar(
     currentRoute: String?,
     onSelect: (PosDestination) -> Unit
 ) {
+    val activeColor = MaterialTheme.colorScheme.primary
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
             border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.45f)),
-            shadowElevation = 8.dp
+            shadowElevation = 10.dp
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -247,21 +253,21 @@ fun FloatingBottomNavBar(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { onSelect(dest) }
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(20.dp))
                             .background(
-                                if (selected) EmeraldPrimary.copy(alpha = 0.12f) else Color.Transparent,
+                                if (selected) activeColor.copy(alpha = 0.14f) else Color.Transparent,
                                 RoundedCornerShape(20.dp)
                             )
-                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .clickable { onSelect(dest) }
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = dest.icon,
                             contentDescription = dest.label,
-                            tint = if (selected) EmeraldPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (selected) activeColor else inactiveColor,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -269,7 +275,7 @@ fun FloatingBottomNavBar(
                             text = dest.label,
                             fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) EmeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (selected) activeColor else inactiveColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

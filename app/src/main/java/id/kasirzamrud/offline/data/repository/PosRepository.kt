@@ -248,6 +248,18 @@ class PosRepository(private val db: PosDatabase) {
     }
 
     /**
+     * Mengosongkan seluruh data usaha (produk, kategori, transaksi, hold, stok, pengeluaran) tanpa menghapus profil & tema.
+     */
+    suspend fun clearAllBusinessData() {
+        db.saleDao().deleteAllTransactions()
+        db.holdOrderDao().deleteAll()
+        db.stockMovementDao().deleteAll()
+        db.productDao().deleteAll()
+        db.categoryDao().deleteAll()
+        db.expenseDao().deleteAll()
+    }
+
+    /**
      * Mengisi data contoh demo opsional agar pemilik bisa langsung mencoba aplikasi.
      */
     suspend fun loadSeedDemoData() {
@@ -265,7 +277,7 @@ class PosRepository(private val db: PosDatabase) {
 
         db.expenseDao().upsert(
             ExpenseEntity(
-                id = UUID.randomUUID().toString(),
+                id = "exp-demo-1",
                 title = "Belanja Susu Oat & Matcha",
                 category = "Bahan Baku",
                 amount = 145000,
@@ -274,5 +286,55 @@ class PosRepository(private val db: PosDatabase) {
                 createdAt = now
             )
         )
+
+        val prefix = todayInvoicePrefix(now)
+        if (db.saleDao().getInvoiceNumbersWithPrefix(prefix).isEmpty()) {
+            val txId = "tx-demo-1"
+            val tx = SaleTransactionEntity(
+                id = txId,
+                invoiceNumber = prefix + "001",
+                createdAt = now - 3_600_000L,
+                buyerName = "Kak Rani",
+                subtotal = 92000,
+                discountType = "nominal",
+                discountValue = 0,
+                discountAmount = 0,
+                taxPercent = 0.0,
+                taxAmount = 0,
+                totalAmount = 92000,
+                totalCost = 41000,
+                grossProfit = 51000,
+                paymentMethod = "QRIS",
+                cashReceived = 92000,
+                changeAmount = 0,
+                note = "Contoh transaksi demo"
+            )
+            val items = listOf(
+                SaleItemEntity(
+                    transactionId = txId,
+                    productId = p1.id,
+                    productName = p1.name,
+                    unit = p1.unit,
+                    quantity = 2,
+                    sellPrice = p1.sellPrice,
+                    costPrice = p1.costPrice,
+                    note = "Es sedikit",
+                    subtotal = p1.sellPrice * 2
+                ),
+                SaleItemEntity(
+                    transactionId = txId,
+                    productId = p2.id,
+                    productName = p2.name,
+                    unit = p2.unit,
+                    quantity = 1,
+                    sellPrice = p2.sellPrice,
+                    costPrice = p2.costPrice,
+                    note = "",
+                    subtotal = p2.sellPrice
+                )
+            )
+            db.saleDao().insertTransaction(tx)
+            db.saleDao().insertItems(items)
+        }
     }
 }

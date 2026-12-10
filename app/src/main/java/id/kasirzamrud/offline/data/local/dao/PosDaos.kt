@@ -29,6 +29,9 @@ interface CategoryDao {
 
     @Delete
     suspend fun delete(category: CategoryEntity)
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -50,6 +53,9 @@ interface ProductDao {
 
     @Query("UPDATE products SET stock = :newStock, updatedAt = :updatedAt WHERE id = :productId")
     suspend fun updateStock(productId: String, newStock: Int, updatedAt: Long)
+
+    @Query("DELETE FROM products")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -59,6 +65,9 @@ interface StockMovementDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(movement: StockMovementEntity)
+
+    @Query("DELETE FROM stock_movements")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -88,6 +97,9 @@ interface SaleDao {
 
     @Query("DELETE FROM sale_transactions WHERE id = :txId")
     suspend fun deleteTransactionById(txId: String)
+
+    @Query("DELETE FROM sale_transactions")
+    suspend fun deleteAllTransactions()
 
     /**
      * Menyimpan transaksi penjualan secara atomik:
@@ -214,6 +226,9 @@ interface HoldOrderDao {
 
     @Query("DELETE FROM hold_orders WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM hold_orders")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -226,6 +241,9 @@ interface ExpenseDao {
 
     @Delete
     suspend fun delete(expense: ExpenseEntity)
+
+    @Query("DELETE FROM expenses")
+    suspend fun deleteAll()
 }
 
 @Dao

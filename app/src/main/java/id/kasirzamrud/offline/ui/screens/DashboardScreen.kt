@@ -1,6 +1,7 @@
 package id.kasirzamrud.offline.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,24 +18,32 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import id.kasirzamrud.offline.ui.components.BentoCard
 import id.kasirzamrud.offline.ui.components.CountUpRupiahText
 import id.kasirzamrud.offline.ui.components.EmptyStateBento
 import id.kasirzamrud.offline.ui.theme.AlertAmber
-import id.kasirzamrud.offline.ui.theme.AlertRed
+import id.kasirzamrud.offline.ui.theme.AlertAmberDark
 import id.kasirzamrud.offline.ui.theme.ChampagneGold
 import id.kasirzamrud.offline.ui.theme.EmeraldDeep
 import id.kasirzamrud.offline.ui.theme.EmeraldPrimary
+import id.kasirzamrud.offline.ui.theme.LocalIsDarkTheme
 import id.kasirzamrud.offline.ui.theme.MintSoft
 import id.kasirzamrud.offline.ui.theme.WarmCreamBg
 import id.kasirzamrud.offline.ui.viewmodel.PosMainState
@@ -47,10 +56,16 @@ import java.util.Locale
 @Composable
 fun DashboardScreen(
     state: PosMainState,
+    bottomPadding: Dp = 112.dp,
     onOpenKasir: () -> Unit,
     onOpenProduk: () -> Unit,
     onLoadSeedDemo: () -> Unit
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val errorColor = MaterialTheme.colorScheme.error
+    val amberColor = if (isDark) AlertAmberDark else AlertAmber
+
     val todayStats = remember(state.transactions) {
         val cal = Calendar.getInstance()
         cal.set(Calendar.HOUR_OF_DAY, 0)
@@ -77,12 +92,12 @@ fun DashboardScreen(
             }
             val start = startCal.timeInMillis
             val end = start + 86_400_000L
-            val total = state.transactions
-                .filter { it.transaction.createdAt in start until end }
-                .sumOf { it.transaction.totalAmount }
-            fmt.format(Date(start)) to total
+            val dayTxs = state.transactions.filter { it.transaction.createdAt in start until end }
+            Triple(fmt.format(Date(start)), dayTxs.sumOf { it.transaction.totalAmount }, dayTxs.size)
         }
     }
+
+    var selectedDayIndex by remember { mutableIntStateOf(6) }
 
     val topProducts = remember(state.transactions) {
         val map = mutableMapOf<String, Pair<String, Int>>()
@@ -101,7 +116,7 @@ fun DashboardScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -181,42 +196,78 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = formatRupiah(todayStats.second),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = EmeraldPrimary
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryAccent,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     BentoCard(modifier = Modifier.weight(1f)) {
-                        Text("Jumlah Transaksi", style = MaterialTheme.typography.bodyMedium)
+                        Text("Transaksi Hari Ini", style = MaterialTheme.typography.bodyMedium)
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "${todayStats.third} transaksi",
-                            style = MaterialTheme.typography.titleLarge
+                            text = "${todayStats.third} selesai",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        if (state.holdOrders.isNotEmpty()) {
+                            Text(
+                                text = "${state.holdOrders.size} ditahan",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ChampagneGold
+                            )
+                        }
                     }
                 }
             }
 
-            // Bento 2x1: Grafik Penjualan 7 Hari
+            // Bento 2x1: Grafik Penjualan 7 Hari (Interaktif saat diketuk)
             item {
+                val activeDay = chart7Days.getOrNull(selectedDayIndex)
                 BentoCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("Grafik Penjualan 7 Hari", style = MaterialTheme.typography.titleLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Grafik Penjualan 7 Hari", style = MaterialTheme.typography.titleLarge)
+                    }
+                    if (activeDay != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${activeDay.first}: ${activeDay.third} transaksi · ${formatRupiah(activeDay.second)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = primaryAccent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     Spacer(modifier = Modifier.height(14.dp))
                     val maxVal = (chart7Days.maxOfOrNull { it.second } ?: 1L).coerceAtLeast(1L)
 
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(120.dp)
+                            .height(110.dp)
                     ) {
                         val barWidth = size.width / (chart7Days.size * 1.8f)
                         val gap = (size.width - barWidth * chart7Days.size) / (chart7Days.size + 1)
-                        chart7Days.forEachIndexed { idx, pair ->
-                            val ratio = pair.second.toFloat() / maxVal.toFloat()
+                        chart7Days.forEachIndexed { idx, triple ->
+                            val ratio = triple.second.toFloat() / maxVal.toFloat()
                             val barHeight = (size.height * ratio).coerceAtLeast(10f)
                             val x = gap + idx * (barWidth + gap)
                             val y = size.height - barHeight
+                            val barColor = when {
+                                idx == selectedDayIndex -> ChampagneGold
+                                idx == chart7Days.lastIndex -> EmeraldPrimary
+                                isDark -> Color(0xFF284D38)
+                                else -> MintSoft
+                            }
                             drawRoundRect(
-                                color = if (idx == chart7Days.lastIndex) EmeraldPrimary else MintSoft,
+                                color = barColor,
                                 topLeft = Offset(x, y),
                                 size = Size(barWidth, barHeight),
                                 cornerRadius = CornerRadius(14f, 14f)
@@ -224,23 +275,29 @@ fun DashboardScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceAround
                     ) {
-                        chart7Days.forEach { (label, _) ->
+                        chart7Days.forEachIndexed { idx, (label, _, _) ->
+                            val active = idx == selectedDayIndex
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                color = if (active) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { selectedDayIndex = idx }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
                             )
                         }
                     }
                 }
             }
 
-            // Bento 1x1 + 1x1: Produk Terlaris & Stok Menipis
+            // Bento 1x1 + 1x1: Produk Terlaris & Perhatian Stok
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -250,7 +307,11 @@ fun DashboardScreen(
                         Text("Produk Terlaris", style = MaterialTheme.typography.titleLarge)
                         Spacer(modifier = Modifier.height(8.dp))
                         if (topProducts.isEmpty()) {
-                            Text("Belum ada penjualan", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Belum ada penjualan",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         } else {
                             topProducts.forEach { (name, qty) ->
                                 Row(
@@ -259,8 +320,14 @@ fun DashboardScreen(
                                         .padding(vertical = 3.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(name, modifier = Modifier.weight(1f), maxLines = 1)
-                                    Text("${qty}x", fontWeight = FontWeight.SemiBold, color = EmeraldPrimary)
+                                    Text(
+                                        name,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Text("${qty}x", fontWeight = FontWeight.SemiBold, color = primaryAccent)
                                 }
                             }
                         }
@@ -273,7 +340,11 @@ fun DashboardScreen(
                         Text("Perhatian Stok", style = MaterialTheme.typography.titleLarge)
                         Spacer(modifier = Modifier.height(8.dp))
                         if (lowStockProducts.isEmpty()) {
-                            Text("Semua stok aman", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Semua stok aman",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         } else {
                             lowStockProducts.forEach { p ->
                                 Row(
@@ -282,11 +353,17 @@ fun DashboardScreen(
                                         .padding(vertical = 3.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(p.name, modifier = Modifier.weight(1f), maxLines = 1)
+                                    Text(
+                                        p.name,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
                                     Text(
                                         text = if (p.stock == 0) "Habis" else "${p.stock}",
                                         fontWeight = FontWeight.Bold,
-                                        color = if (p.stock == 0) AlertRed else AlertAmber
+                                        color = if (p.stock == 0) errorColor else amberColor
                                     )
                                 }
                             }

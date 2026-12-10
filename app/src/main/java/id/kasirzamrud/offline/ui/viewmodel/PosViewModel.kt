@@ -95,6 +95,10 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
         _snackbarMessage.value = null
     }
 
+    fun showMessage(msg: String) {
+        _snackbarMessage.value = msg
+    }
+
     fun unlockWithPin(pin: String): Boolean {
         val ok = pin == mainState.value.settings.pinCode
         if (ok) _isUnlocked.value = true
@@ -340,6 +344,14 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun clearAllData() {
+        viewModelScope.launch {
+            repo.clearAllBusinessData()
+            _kasir.value = KasirUiState()
+            _snackbarMessage.value = "Seluruh data usaha berhasil dikosongkan"
+        }
+    }
+
     fun printToThermalBluetooth(device: BluetoothDevice, fullTx: TransactionWithItems) {
         viewModelScope.launch {
             val text = buildReceiptText(fullTx, mainState.value.settings)
@@ -357,10 +369,13 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun restoreDatabase(uri: Uri) {
+    fun restoreDatabase(uri: Uri, onRestored: () -> Unit = {}) {
         viewModelScope.launch {
             ExportAndPrinterHelper.restoreDatabaseFromUri(getApplication(), uri)
-                .onSuccess { _snackbarMessage.value = "Restore berhasil! Mulai ulang aplikasi untuk memuat ulang data." }
+                .onSuccess {
+                    _snackbarMessage.value = "Restore berhasil! Memuat ulang aplikasi..."
+                    onRestored()
+                }
                 .onFailure { _snackbarMessage.value = "Restore gagal: ${it.message}" }
         }
     }
