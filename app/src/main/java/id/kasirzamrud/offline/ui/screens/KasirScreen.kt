@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,10 +112,10 @@ import java.util.concurrent.Executors
 fun KasirScreen(
     viewModel: PosViewModel,
     state: PosMainState,
-    kasir: KasirUiState,
     bottomPadding: Dp = 112.dp,
     onOpenProduk: () -> Unit = {}
 ) {
+    val kasir by viewModel.kasir.collectAsState()
     val context = LocalContext.current
     val isDark = LocalIsDarkTheme.current
     val primaryAccent = MaterialTheme.colorScheme.primary
@@ -123,6 +124,9 @@ fun KasirScreen(
     val isTablet = LocalConfiguration.current.screenWidthDp >= 720
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val categoryNameMap = remember(state.categories) {
+        state.categories.associate { it.id to it.name }
+    }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryId by remember { mutableStateOf("semua") }
@@ -602,7 +606,7 @@ fun KasirScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         items(filteredProducts, key = { it.id }) { p ->
-                            val catName = state.categories.find { it.id == p.categoryId }?.name ?: "Umum"
+                            val catName = categoryNameMap[p.categoryId] ?: "Umum"
                             KasirProductGridCard(
                                 product = p,
                                 categoryName = catName,
@@ -679,13 +683,17 @@ fun KasirScreen(
                         }
                     }
                 } else {
-                    items(productRows) { pair ->
+                    items(
+                        items = productRows,
+                        key = { pair -> pair.first().id },
+                        contentType = { "productRow" }
+                    ) { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             val first = pair[0]
-                            val cat1 = state.categories.find { it.id == first.categoryId }?.name ?: "Umum"
+                            val cat1 = categoryNameMap[first.categoryId] ?: "Umum"
                             Box(modifier = Modifier.weight(1f)) {
                                 KasirProductGridCard(
                                     product = first,
@@ -699,7 +707,7 @@ fun KasirScreen(
                             }
                             if (pair.size > 1) {
                                 val second = pair[1]
-                                val cat2 = state.categories.find { it.id == second.categoryId }?.name ?: "Umum"
+                                val cat2 = categoryNameMap[second.categoryId] ?: "Umum"
                                 Box(modifier = Modifier.weight(1f)) {
                                     KasirProductGridCard(
                                         product = second,

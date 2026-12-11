@@ -67,7 +67,6 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.core)
-    implementation(libs.androidx.navigation.compose)
 
     // Database lokal SQLite melalui Room
     implementation(libs.androidx.room.runtime)

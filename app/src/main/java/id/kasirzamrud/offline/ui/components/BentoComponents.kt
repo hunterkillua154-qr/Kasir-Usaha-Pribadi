@@ -1,5 +1,6 @@
 package id.kasirzamrud.offline.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
@@ -63,32 +64,33 @@ fun BentoCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.98f else 1f,
-        animationSpec = tween(110),
-        label = "bentoScale"
-    )
     val shape = RoundedCornerShape(26.dp)
-
-    Surface(
-        modifier = modifier
+    val cardModifier = if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (pressed) 0.98f else 1f,
+            animationSpec = tween(65),
+            label = "bentoScale"
+        )
+        modifier
             .scale(scale)
             .clip(shape)
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = androidx.compose.material3.ripple(),
-                        onClick = onClick
-                    )
-                } else Modifier
-            ),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
+    } else {
+        modifier.clip(shape)
+    }
+
+    Surface(
+        modifier = cardModifier,
         shape = shape,
         color = if (gradientBrush != null) Color.Transparent else containerColor,
         border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.38f)),
-        shadowElevation = 2.dp
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
@@ -112,7 +114,7 @@ fun CountUpRupiahText(
 ) {
     val animated by animateIntAsState(
         targetValue = targetValue.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt(),
-        animationSpec = tween(durationMillis = 450),
+        animationSpec = tween(durationMillis = 160),
         label = "countUp"
     )
     Text(
@@ -234,9 +236,9 @@ fun FloatingBottomNavBar(
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.45f)),
-            shadowElevation = 10.dp
+            shadowElevation = 3.dp
         ) {
             Row(
                 modifier = Modifier
@@ -247,15 +249,22 @@ fun FloatingBottomNavBar(
             ) {
                 PosDestination.entries.forEach { dest ->
                     val selected = currentRoute == dest.route
+                    val pillColor by animateColorAsState(
+                        targetValue = if (selected) activeColor.copy(alpha = 0.14f) else Color.Transparent,
+                        animationSpec = tween(90),
+                        label = "navPill"
+                    )
+                    val tintColor by animateColorAsState(
+                        targetValue = if (selected) activeColor else inactiveColor,
+                        animationSpec = tween(90),
+                        label = "navTint"
+                    )
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                if (selected) activeColor.copy(alpha = 0.14f) else Color.Transparent,
-                                RoundedCornerShape(20.dp)
-                            )
+                            .background(pillColor, RoundedCornerShape(20.dp))
                             .clickable { onSelect(dest) }
                             .padding(vertical = 6.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -264,7 +273,7 @@ fun FloatingBottomNavBar(
                         Icon(
                             imageVector = dest.icon,
                             contentDescription = dest.label,
-                            tint = if (selected) activeColor else inactiveColor,
+                            tint = tintColor,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -272,7 +281,7 @@ fun FloatingBottomNavBar(
                             text = dest.label,
                             fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) activeColor else inactiveColor,
+                            color = tintColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

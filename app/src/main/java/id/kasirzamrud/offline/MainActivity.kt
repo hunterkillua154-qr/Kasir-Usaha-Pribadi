@@ -3,32 +3,35 @@ package id.kasirzamrud.offline
 import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import id.kasirzamrud.offline.ui.components.FloatingBottomNavBar
 import id.kasirzamrud.offline.ui.components.PosDestination
 import id.kasirzamrud.offline.ui.screens.DashboardScreen
@@ -73,41 +76,35 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun KasirZamrudRoot(viewModel: PosViewModel) {
     val state by viewModel.mainState.collectAsState()
-    val kasir by viewModel.kasir.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
     val snackbarMsg by viewModel.snackbarMessage.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(snackbarMsg) {
-        snackbarMsg?.let {
-            snackbarHostState.showSnackbar(it)
+        snackbarMsg?.let { msg ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
             viewModel.clearMessage()
         }
     }
 
     KasirZamrudTheme(darkTheme = state.settings.darkMode) {
         val needPin = state.settings.pinEnabled && !isUnlocked
-        Crossfade(targetState = needPin, label = "pinCrossfade") { locked ->
+        Crossfade(
+            targetState = needPin,
+            animationSpec = tween(120),
+            label = "pinCrossfade"
+        ) { locked ->
             if (locked) {
                 PinLockScreen(
                     storeName = state.settings.storeName,
                     onSubmitPin = { viewModel.unlockWithPin(it) }
                 )
             } else {
-                val navController = rememberNavController()
-                val backStack by navController.currentBackStackEntryAsState()
-                val currentRoute = backStack?.destination?.route
+                var currentTab by rememberSaveable { mutableStateOf(PosDestination.BERANDA) }
 
-                val navigateTab: (PosDestination) -> Unit = { dest ->
-                    if (currentRoute != dest.route) {
-                        navController.navigate(dest.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
+                BackHandler(enabled = currentTab != PosDestination.BERANDA) {
+                    currentTab = PosDestination.BERANDA
                 }
 
                 Scaffold(
@@ -115,8 +112,8 @@ fun KasirZamrudRoot(viewModel: PosViewModel) {
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
                         FloatingBottomNavBar(
-                            currentRoute = currentRoute,
-                            onSelect = navigateTab
+                            currentRoute = currentTab.route,
+                            onSelect = { dest -> currentTab = dest }
                         )
                     }
                 ) { innerPadding ->
@@ -126,48 +123,40 @@ fun KasirZamrudRoot(viewModel: PosViewModel) {
                             .fillMaxSize()
                             .padding(top = innerPadding.calculateTopPadding())
                     ) {
-                        NavHost(
-                            navController = navController,
-                            startDestination = PosDestination.BERANDA.route,
-                            enterTransition = { fadeIn(animationSpec = tween(90)) },
-                            exitTransition = { fadeOut(animationSpec = tween(90)) },
-                            popEnterTransition = { fadeIn(animationSpec = tween(90)) },
-                            popExitTransition = { fadeOut(animationSpec = tween(90)) }
-                        ) {
-                            composable(PosDestination.BERANDA.route) {
-                                DashboardScreen(
+                        AnimatedContent(
+                            targetState = currentTab,
+                            transitionSpec = {
+                                (fadeIn(animationSpec = tween(85)))
+                                    .togetherWith(fadeOut(animationSpec = tween(45)))
+                                    .using(SizeTransform(clip = false))
+                            },
+                            label = "tabTransition"
+                        ) { tab ->
+                            when (tab) {
+                                PosDestination.BERANDA -> DashboardScreen(
                                     state = state,
                                     bottomPadding = bottomSpace,
-                                    onOpenKasir = { navigateTab(PosDestination.KASIR) },
-                                    onOpenProduk = { navigateTab(PosDestination.PRODUK) },
+                                    onOpenKasir = { currentTab = PosDestination.KASIR },
+                                    onOpenProduk = { currentTab = PosDestination.PRODUK },
                                     onLoadSeedDemo = { viewModel.loadDemoSeed() }
                                 )
-                            }
-                            composable(PosDestination.KASIR.route) {
-                                KasirScreen(
+                                PosDestination.KASIR -> KasirScreen(
                                     viewModel = viewModel,
                                     state = state,
-                                    kasir = kasir,
                                     bottomPadding = bottomSpace,
-                                    onOpenProduk = { navigateTab(PosDestination.PRODUK) }
+                                    onOpenProduk = { currentTab = PosDestination.PRODUK }
                                 )
-                            }
-                            composable(PosDestination.PRODUK.route) {
-                                ProdukStokScreen(
+                                PosDestination.PRODUK -> ProdukStokScreen(
                                     viewModel = viewModel,
                                     state = state,
                                     bottomPadding = bottomSpace
                                 )
-                            }
-                            composable(PosDestination.LAPORAN.route) {
-                                LaporanPengeluaranScreen(
+                                PosDestination.LAPORAN -> LaporanPengeluaranScreen(
                                     viewModel = viewModel,
                                     state = state,
                                     bottomPadding = bottomSpace
                                 )
-                            }
-                            composable(PosDestination.PENGATURAN.route) {
-                                PengaturanScreen(
+                                PosDestination.PENGATURAN -> PengaturanScreen(
                                     viewModel = viewModel,
                                     state = state,
                                     bottomPadding = bottomSpace

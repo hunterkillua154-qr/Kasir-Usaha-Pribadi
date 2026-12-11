@@ -19,11 +19,13 @@ import id.kasirzamrud.offline.data.repository.CartLineDraft
 import id.kasirzamrud.offline.data.repository.PosRepository
 import id.kasirzamrud.offline.util.ExportAndPrinterHelper
 import id.kasirzamrud.offline.util.buildReceiptText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -74,7 +76,8 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
             expenses = arr[5] as List<ExpenseEntity>,
             stockMovements = arr[6] as List<StockMovementEntity>
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PosMainState())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PosMainState())
 
     private val _kasir = MutableStateFlow(KasirUiState())
     val kasir: StateFlow<KasirUiState> = _kasir.asStateFlow()
