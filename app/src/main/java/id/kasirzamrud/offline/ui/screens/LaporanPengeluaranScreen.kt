@@ -21,8 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Receipt
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.kasirzamrud.offline.data.local.entity.ExpenseEntity
 import id.kasirzamrud.offline.data.local.entity.TransactionWithItems
+import id.kasirzamrud.offline.ui.components.AppIcons
 import id.kasirzamrud.offline.ui.components.BentoCard
 import id.kasirzamrud.offline.ui.components.ConfirmDeleteDialog
 import id.kasirzamrud.offline.ui.components.EmptyStateBento
@@ -317,7 +316,7 @@ fun LaporanPengeluaranScreen(
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = { previewReceiptTx = full }) {
-                                            Icon(Icons.Rounded.Receipt, contentDescription = "Lihat Struk", tint = primaryAccent)
+                                            Icon(AppIcons.Receipt, contentDescription = "Lihat Struk", tint = primaryAccent)
                                         }
                                         IconButton(onClick = { editingTx = full }) {
                                             Icon(Icons.Rounded.Edit, contentDescription = "Koreksi")
@@ -454,7 +453,7 @@ fun LaporanPengeluaranScreen(
                                     if (item.quantity > 1) {
                                         items = items.map { if (it.id == item.id) it.copy(quantity = it.quantity - 1) else it }
                                     }
-                                }) { Icon(Icons.Rounded.Remove, contentDescription = null) }
+                                }) { Icon(AppIcons.Remove, contentDescription = null) }
                                 Text("${item.quantity}")
                                 IconButton(onClick = {
                                     items = items.map { if (it.id == item.id) it.copy(quantity = it.quantity + 1) else it }

@@ -39,8 +39,25 @@ import id.kasirzamrud.offline.ui.screens.PinLockScreen
 import id.kasirzamrud.offline.ui.screens.ProdukStokScreen
 import id.kasirzamrud.offline.ui.theme.KasirZamrudTheme
 import id.kasirzamrud.offline.ui.viewmodel.PosViewModel
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.memory.MemoryCache
+import coil.request.CachePolicy
 
-class KasirZamrudApp : Application()
+class KasirZamrudApp : Application(), ImageLoaderFactory {
+    override fun newImageLoader(): ImageLoader {
+        return ImageLoader.Builder(this)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.12)
+                    .build()
+            }
+            .diskCachePolicy(CachePolicy.DISABLED)
+            .allowRgb565(true)
+            .crossfade(false)
+            .build()
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -6,6 +6,8 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -38,13 +40,62 @@ object ExportAndPrinterHelper {
         }
     }
 
+    private fun pruneExportCache(exportDir: File) {
+        val cutoff = System.currentTimeMillis() - 86_400_000L
+        exportDir.listFiles()?.forEach { file ->
+            if (file.lastModified() < cutoff) {
+                file.delete()
+            }
+        }
+    }
+
     /**
-     * Menyalin foto galeri (produk/logo) ke penyimpanan internal aplikasi agar tetap tampil permanen secara offline.
+     * Menyalin & mengompresi foto galeri (maks 720px, JPEG 82%) ke penyimpanan internal agar ringan di RAM & disk.
      */
     fun copyUriToInternalFile(context: Context, sourceUri: Uri, prefix: String): String? {
         return runCatching {
             val dir = File(context.filesDir, "images").apply { mkdirs() }
             val dest = File(dir, "$prefix-${System.currentTimeMillis()}.jpg")
+
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, bounds)
+            }
+
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                var sampleSize = 1
+                val maxEdge = maxOf(bounds.outWidth, bounds.outHeight)
+                while (maxEdge / sampleSize > 720) {
+                    sampleSize *= 2
+                }
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                val decoded = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, opts)
+                }
+                if (decoded != null) {
+                    val scale = 720f / maxOf(decoded.width, decoded.height).coerceAtLeast(1)
+                    val finalBmp = if (scale < 1f) {
+                        Bitmap.createScaledBitmap(
+                            decoded,
+                            (decoded.width * scale).toInt().coerceAtLeast(1),
+                            (decoded.height * scale).toInt().coerceAtLeast(1),
+                            true
+                        ).also {
+                            if (it !== decoded) decoded.recycle()
+                        }
+                    } else decoded
+
+                    FileOutputStream(dest).use { out ->
+                        finalBmp.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                    }
+                    finalBmp.recycle()
+                    return@runCatching Uri.fromFile(dest).toString()
+                }
+            }
+
             context.contentResolver.openInputStream(sourceUri)?.use { input ->
                 FileOutputStream(dest).use { output ->
                     input.copyTo(output)
@@ -61,6 +112,7 @@ object ExportAndPrinterHelper {
         lines: List<String>
     ) {
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        pruneExportCache(exportDir)
         val pdfFile = File(exportDir, "$fileName.pdf")
 
         val doc = PdfDocument()
@@ -147,10 +199,12 @@ object ExportAndPrinterHelper {
         }
 
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        pruneExportCache(exportDir)
         val imgFile = File(exportDir, "$fileName.png")
         FileOutputStream(imgFile).use { out ->
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 92, out)
         }
+        bitmap.recycle()
 
         val uri = FileProvider.getUriForFile(
             context,
@@ -175,6 +229,7 @@ object ExportAndPrinterHelper {
         expenses: List<ExpenseEntity>
     ) {
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        pruneExportCache(exportDir)
         val csvFile = File(exportDir, "Laporan-${System.currentTimeMillis()}.csv")
 
         val omzet = transactions.sumOf { it.transaction.totalAmount }

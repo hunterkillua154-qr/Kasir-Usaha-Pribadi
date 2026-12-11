@@ -18,10 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +48,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import id.kasirzamrud.offline.ui.components.AppIcons
 import id.kasirzamrud.offline.ui.components.BentoCard
 import id.kasirzamrud.offline.ui.components.ConfirmDeleteDialog
 import id.kasirzamrud.offline.ui.theme.ChampagneGold
@@ -128,7 +127,7 @@ fun PengaturanScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(
-                        imageVector = if (state.settings.darkMode) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        imageVector = if (state.settings.darkMode) AppIcons.LightMode else AppIcons.DarkMode,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )

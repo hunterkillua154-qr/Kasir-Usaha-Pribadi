@@ -22,10 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.PointOfSale
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -148,7 +145,7 @@ fun EmptyStateBento(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Inventory2,
+                    imageVector = AppIcons.Inventory2,
                     contentDescription = null,
                     tint = EmeraldPrimary,
                     modifier = Modifier.size(28.dp)
@@ -211,9 +208,9 @@ fun ConfirmDeleteDialog(
 
 enum class PosDestination(val route: String, val label: String, val icon: ImageVector) {
     BERANDA("beranda", "Beranda", Icons.Rounded.Home),
-    KASIR("kasir", "Kasir", Icons.Rounded.PointOfSale),
-    PRODUK("produk", "Produk", Icons.Rounded.Inventory2),
-    LAPORAN("laporan", "Laporan", Icons.Rounded.Assessment),
+    KASIR("kasir", "Kasir", AppIcons.PointOfSale),
+    PRODUK("produk", "Produk", AppIcons.Inventory2),
+    LAPORAN("laporan", "Laporan", AppIcons.Assessment),
     PENGATURAN("pengaturan", "Atur", Icons.Rounded.Settings)
 }
 

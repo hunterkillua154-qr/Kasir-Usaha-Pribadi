@@ -3,6 +3,7 @@ package id.kasirzamrud.offline.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -24,9 +26,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -56,11 +60,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlin.math.roundToLong
 import id.kasirzamrud.offline.data.local.entity.CategoryEntity
 import id.kasirzamrud.offline.data.local.entity.ProductEntity
+import id.kasirzamrud.offline.ui.components.AppIcons
 import id.kasirzamrud.offline.ui.components.BentoCard
 import id.kasirzamrud.offline.ui.components.ConfirmDeleteDialog
 import id.kasirzamrud.offline.ui.components.EmptyStateBento
@@ -94,6 +101,10 @@ fun ProdukStokScreen(
 
     var editingProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var showProductForm by remember { mutableStateOf(false) }
+    var prefillName by remember { mutableStateOf<String?>(null) }
+    var prefillCostPrice by remember { mutableStateOf<Long?>(null) }
+    var prefillSellPrice by remember { mutableStateOf<Long?>(null) }
+    var showHppCalculator by remember { mutableStateOf(false) }
     var stockAdjustTarget by remember { mutableStateOf<ProductEntity?>(null) }
     var deletingProduct by remember { mutableStateOf<ProductEntity?>(null) }
 
@@ -129,30 +140,55 @@ fun ProdukStokScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = {
+                                        editingProduct = null
+                                        prefillName = null
+                                        prefillCostPrice = null
+                                        prefillSellPrice = null
+                                        showProductForm = true
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Produk", color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                OutlinedButton(
+                                    onClick = { showHppCalculator = true },
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.65f)),
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                ) {
+                                    Icon(AppIcons.Calculate, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Hitung HPP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                             OutlinedTextField(
                                 value = search,
                                 onValueChange = { search = it },
-                                placeholder = { Text("Cari produk / barcode...") },
-                                modifier = Modifier.weight(1f),
+                                placeholder = { Text("Cari produk atau barcode...") },
+                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                trailingIcon = {
+                                    if (search.isNotEmpty()) {
+                                        IconButton(onClick = { search = "" }) {
+                                            Icon(Icons.Rounded.Close, contentDescription = "Hapus")
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
                                 singleLine = true
                             )
-                            Button(
-                                onClick = {
-                                    editingProduct = null
-                                    showProductForm = true
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.height(52.dp)
-                            ) {
-                                Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White)
-                                Text(" Produk", color = Color.White)
-                            }
                         }
                     }
 
@@ -191,6 +227,8 @@ fun ProdukStokScreen(
                                 actionLabel = "Tambah Produk",
                                 onAction = {
                                     editingProduct = null
+                                    prefillCostPrice = null
+                                    prefillSellPrice = null
                                     showProductForm = true
                                 }
                             )
@@ -221,7 +259,7 @@ fun ProdukStokScreen(
                                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Rounded.ShoppingBag, contentDescription = null, tint = primaryAccent)
+                                            Icon(AppIcons.ShoppingBag, contentDescription = null, tint = primaryAccent)
                                         }
                                     }
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -260,6 +298,8 @@ fun ProdukStokScreen(
                                     OutlinedButton(
                                         onClick = {
                                             editingProduct = p
+                                            prefillCostPrice = null
+                                            prefillSellPrice = null
                                             showProductForm = true
                                         },
                                         shape = RoundedCornerShape(12.dp)
@@ -417,10 +457,35 @@ fun ProdukStokScreen(
         ProductFormDialog(
             existing = editingProduct,
             categories = state.categories,
-            onDismiss = { showProductForm = false },
+            initialName = prefillName,
+            initialCostPrice = prefillCostPrice,
+            initialSellPrice = prefillSellPrice,
+            onDismiss = {
+                showProductForm = false
+                prefillName = null
+                prefillCostPrice = null
+                prefillSellPrice = null
+            },
             onSave = {
                 viewModel.saveProduct(it)
                 showProductForm = false
+                prefillName = null
+                prefillCostPrice = null
+                prefillSellPrice = null
+            }
+        )
+    }
+
+    if (showHppCalculator) {
+        HppCalculatorDialog(
+            onDismiss = { showHppCalculator = false },
+            onUseForProduct = { simName, hppPerUnit, suggestedSellPrice ->
+                showHppCalculator = false
+                editingProduct = null
+                prefillName = simName.trim().ifBlank { null }
+                prefillCostPrice = hppPerUnit
+                prefillSellPrice = suggestedSellPrice
+                showProductForm = true
             }
         )
     }
@@ -551,16 +616,19 @@ fun ProdukStokScreen(
 private fun ProductFormDialog(
     existing: ProductEntity?,
     categories: List<CategoryEntity>,
+    initialName: String? = null,
+    initialCostPrice: Long? = null,
+    initialSellPrice: Long? = null,
     onDismiss: () -> Unit,
     onSave: (ProductEntity) -> Unit
 ) {
     val context = LocalContext.current
     val errorColor = MaterialTheme.colorScheme.error
 
-    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var name by remember { mutableStateOf(existing?.name ?: initialName ?: "") }
     var categoryId by remember { mutableStateOf(existing?.categoryId ?: categories.firstOrNull()?.id.orEmpty()) }
-    var sellPrice by remember { mutableStateOf(existing?.sellPrice?.toString() ?: "") }
-    var costPrice by remember { mutableStateOf(existing?.costPrice?.toString() ?: "") }
+    var sellPrice by remember { mutableStateOf(existing?.sellPrice?.toString() ?: initialSellPrice?.toString() ?: "") }
+    var costPrice by remember { mutableStateOf(existing?.costPrice?.toString() ?: initialCostPrice?.toString() ?: "") }
     var stock by remember { mutableStateOf(existing?.stock?.toString() ?: "10") }
     var minStock by remember { mutableStateOf(existing?.minStock?.toString() ?: "5") }
     var unit by remember { mutableStateOf(existing?.unit ?: "pcs") }
@@ -695,5 +763,328 @@ private fun ProductFormDialog(
             ) { Text("Simpan", color = Color.White) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+private data class HppIngredientDraft(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "",
+    val buyPrice: String = "",
+    val packQty: String = "1",
+    val usedQty: String = "1"
+)
+
+@Composable
+private fun HppCalculatorDialog(
+    onDismiss: () -> Unit,
+    onUseForProduct: (name: String, hppPerUnit: Long, sellPrice: Long) -> Unit
+) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val errorColor = MaterialTheme.colorScheme.error
+
+    var productLabel by remember { mutableStateOf("") }
+    var ingredients by remember {
+        mutableStateOf(
+            listOf(HppIngredientDraft(name = "Bahan 1"))
+        )
+    }
+    var packagingCost by remember { mutableStateOf("") }
+    var operationalCost by remember { mutableStateOf("") }
+    var yieldCount by remember { mutableStateOf("1") }
+    var marginPercent by remember { mutableStateOf("40") }
+    var customSellInput by remember { mutableStateOf("") }
+
+    val ingredientCosts = remember(ingredients) {
+        ingredients.map { item ->
+            val price = item.buyPrice.toDoubleOrNull() ?: 0.0
+            val pack = (item.packQty.replace(',', '.').toDoubleOrNull() ?: 1.0).coerceAtLeast(0.0001)
+            val used = (item.usedQty.replace(',', '.').toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            ((price / pack) * used).roundToLong().coerceAtLeast(0L)
+        }
+    }
+    val totalIngredients = ingredientCosts.sum()
+    val pkgLong = packagingCost.toLongOrNull() ?: 0L
+    val opsLong = operationalCost.toLongOrNull() ?: 0L
+    val totalBatchModal = totalIngredients + pkgLong + opsLong
+    val yieldQty = (yieldCount.toIntOrNull() ?: 1).coerceAtLeast(1)
+    val hppPerUnit = (totalBatchModal.toDouble() / yieldQty).roundToLong()
+
+    val marginPct = (marginPercent.replace(',', '.').toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+    val recommendedSell = (hppPerUnit * (1.0 + marginPct / 100.0)).roundToLong()
+    val effectiveSell = customSellInput.toLongOrNull() ?: recommendedSell
+    val profitPerUnit = effectiveSell - hppPerUnit
+    val actualMarginPct = if (hppPerUnit > 0) (profitPerUnit.toDouble() / hppPerUnit * 100.0) else 0.0
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Column {
+                Text("Kalkulator Simulasi HPP", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Hitung modal bahan, biaya lain, dan tentukan harga jual.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = productLabel,
+                    onValueChange = { productLabel = it },
+                    label = { Text("Nama Produk (Simulasi)") },
+                    placeholder = { Text("Misal: Es Teh Jumbo / Mie Chili Oil") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("1. Rincian Bahan Baku", fontWeight = FontWeight.SemiBold, color = primaryAccent)
+
+                ingredients.forEachIndexed { idx, item ->
+                    val itemCost = ingredientCosts.getOrElse(idx) { 0L }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.background,
+                        border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = item.name,
+                                    onValueChange = { v ->
+                                        ingredients = ingredients.toMutableList().also { list ->
+                                            list[idx] = item.copy(name = v)
+                                        }
+                                    },
+                                    label = { Text("Nama Bahan") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (ingredients.size > 1) {
+                                    IconButton(
+                                        onClick = {
+                                            ingredients = ingredients.filterIndexed { i, _ -> i != idx }
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus Bahan", tint = errorColor)
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = item.buyPrice,
+                                onValueChange = { v ->
+                                    ingredients = ingredients.toMutableList().also { list ->
+                                        list[idx] = item.copy(buyPrice = v.filter { ch -> ch.isDigit() })
+                                    }
+                                },
+                                label = { Text("Harga Beli Total (Rp)") },
+                                placeholder = { Text("Misal: 15000") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = item.packQty,
+                                    onValueChange = { v ->
+                                        ingredients = ingredients.toMutableList().also { list ->
+                                            list[idx] = item.copy(packQty = v)
+                                        }
+                                    },
+                                    label = { Text("Isi Beli") },
+                                    placeholder = { Text("1000") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = item.usedQty,
+                                    onValueChange = { v ->
+                                        ingredients = ingredients.toMutableList().also { list ->
+                                            list[idx] = item.copy(usedQty = v)
+                                        }
+                                    },
+                                    label = { Text("Terpakai") },
+                                    placeholder = { Text("50") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Text(
+                                "Biaya bahan: ${formatRupiah(itemCost)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primaryAccent
+                            )
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        ingredients = ingredients + HppIngredientDraft(name = "Bahan ${ingredients.size + 1}")
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Tambah Bahan")
+                }
+
+                HorizontalDivider(color = ChampagneGold.copy(alpha = 0.25f))
+                Text("2. Biaya Lainnya & Hasil Produksi", fontWeight = FontWeight.SemiBold, color = primaryAccent)
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = packagingCost,
+                        onValueChange = { packagingCost = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Kemasan (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = operationalCost,
+                        onValueChange = { operationalCost = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Gas/Listrik/Lain") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = yieldCount,
+                        onValueChange = { yieldCount = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Jadi (Porsi/Unit)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = marginPercent,
+                        onValueChange = {
+                            marginPercent = it
+                            customSellInput = ""
+                        },
+                        label = { Text("Target Untung (%)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("25", "40", "50", "75", "100").forEach { pct ->
+                        item {
+                            FilterChip(
+                                selected = marginPercent == pct && customSellInput.isEmpty(),
+                                onClick = {
+                                    marginPercent = pct
+                                    customSellInput = ""
+                                },
+                                label = { Text("+$pct%") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = EmeraldPrimary,
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = customSellInput,
+                    onValueChange = { customSellInput = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Harga Jual Uji Coba (Rp, opsional)") },
+                    placeholder = { Text("Otomatis: ${formatRupiah(recommendedSell)}") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Total Bahan + Biaya Lain")
+                            Text(formatRupiah(totalBatchModal), fontWeight = FontWeight.SemiBold)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("HPP per Unit ($yieldQty unit)")
+                            Text(formatRupiah(hppPerUnit), fontWeight = FontWeight.Bold, color = primaryAccent)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Harga Jual Disarankan")
+                            Text(formatRupiah(effectiveSell), fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Estimasi Laba / Unit")
+                            Text(
+                                "${formatRupiah(profitPerUnit)} (${actualMarginPct.toInt()}%)",
+                                fontWeight = FontWeight.Bold,
+                                color = if (profitPerUnit >= 0) primaryAccent else errorColor
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onUseForProduct(productLabel, hppPerUnit, effectiveSell) },
+                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Pakai ke + Produk", color = Color.White)
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = {
+                        productLabel = ""
+                        ingredients = listOf(HppIngredientDraft(name = "Bahan 1"))
+                        packagingCost = ""
+                        operationalCost = ""
+                        yieldCount = "1"
+                        marginPercent = "40"
+                        customSellInput = ""
+                    }
+                ) { Text("Reset") }
+                TextButton(onClick = onDismiss) { Text("Tutup") }
+            }
+        }
     )
 }

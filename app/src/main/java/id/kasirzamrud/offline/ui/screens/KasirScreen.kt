@@ -38,19 +38,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.PauseCircle
-import androidx.compose.material.icons.rounded.Print
-import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Receipt
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -96,6 +88,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import id.kasirzamrud.offline.data.local.entity.ProductEntity
 import id.kasirzamrud.offline.data.local.entity.TransactionWithItems
+import id.kasirzamrud.offline.ui.components.AppIcons
 import id.kasirzamrud.offline.ui.components.BentoCard
 import id.kasirzamrud.offline.ui.components.EmptyStateBento
 import id.kasirzamrud.offline.ui.theme.AlertAmber
@@ -199,7 +192,7 @@ fun KasirScreen(
                     border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.5f)),
                     modifier = Modifier.weight(1f).height(44.dp)
                 ) {
-                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Scan Barcode", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -209,7 +202,7 @@ fun KasirScreen(
                     border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.5f)),
                     modifier = Modifier.weight(1f).height(44.dp)
                 ) {
-                    Icon(Icons.Rounded.AccessTime, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.AccessTime, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Tertahan (${state.holdOrders.size})", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -284,7 +277,7 @@ fun KasirScreen(
                         shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Icon(Icons.Rounded.PauseCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.PauseCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Tahan")
                     }
@@ -303,7 +296,7 @@ fun KasirScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        Icons.Rounded.Receipt,
+                        AppIcons.Receipt,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(32.dp)
@@ -354,7 +347,7 @@ fun KasirScreen(
                                             onClick = { viewModel.updateCartQty(item.productId, -1) },
                                             modifier = Modifier.size(36.dp)
                                         ) {
-                                            Icon(Icons.Rounded.Remove, contentDescription = "Kurangi", modifier = Modifier.size(18.dp))
+                                            Icon(AppIcons.Remove, contentDescription = "Kurangi", modifier = Modifier.size(18.dp))
                                         }
                                         Text(
                                             "${item.quantity}",
@@ -876,7 +869,7 @@ private fun KasirProductGridCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.ShoppingBag,
+                    imageVector = AppIcons.ShoppingBag,
                     contentDescription = null,
                     tint = primaryAccent.copy(alpha = 0.7f),
                     modifier = Modifier.size(28.dp)
@@ -1015,7 +1008,7 @@ fun ReceiptPreviewDialog(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 6.dp)
                     ) {
-                        Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.Image, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(" PNG", fontSize = 12.sp)
                     }
                     OutlinedButton(
@@ -1053,7 +1046,7 @@ fun ReceiptPreviewDialog(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
                 ) {
-                    Icon(Icons.Rounded.Print, contentDescription = null, tint = Color.White)
+                    Icon(AppIcons.Print, contentDescription = null, tint = Color.White)
                     Text(" Cetak Printer Thermal 58mm", color = Color.White)
                 }
             }
