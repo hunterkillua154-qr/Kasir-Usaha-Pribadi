@@ -22,7 +22,9 @@ KasirZamrudOffline/
         │   │   ├── playfair_display_semibold.ttf
         │   │   ├── playfair_display_bold.ttf
         │   │   ├── poppins_regular.ttf
-        │   │   └── poppins_semibold.ttf
+        │   │   ├── poppins_semibold.ttf
+        │   │   ├── cormorant_garamond_semibold.ttf
+        │   │   └── fraunces_warm_semibold.ttf
         │   ├── values/
         │   │   ├── strings.xml
         │   │   └── themes.xml

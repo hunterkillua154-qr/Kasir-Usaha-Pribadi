@@ -1,6 +1,8 @@
 package id.kasirzamrud.offline.ui.screens
 
 import android.app.DatePickerDialog
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,10 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -149,6 +153,10 @@ fun LaporanPengeluaranScreen(
         map.values.sortedByDescending { it.second }.take(5)
     }
 
+    val summaryListState = rememberLazyListState()
+    val txListState = rememberLazyListState()
+    val expListState = rememberLazyListState()
+
     Column(modifier = Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tabIndex) {
             Tab(selected = tabIndex == 0, onClick = { tabIndex = 0 }, text = { Text("Ringkasan") })
@@ -156,55 +164,62 @@ fun LaporanPengeluaranScreen(
             Tab(selected = tabIndex == 2, onClick = { tabIndex = 2 }, text = { Text("Pengeluaran") })
         }
 
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("hari" to "Hari Ini", "minggu" to "7 Hari", "bulan" to "Bulan Ini", "kustom" to "Kustom")) { (id, lbl) ->
-                        FilterChip(
-                            selected = period == id,
-                            onClick = { period = id },
-                            label = { Text(lbl) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = EmeraldPrimary,
-                                selectedLabelColor = Color.White
-                            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("hari" to "Hari Ini", "minggu" to "7 Hari", "bulan" to "Bulan Ini", "kustom" to "Kustom")) { (id, lbl) ->
+                    FilterChip(
+                        selected = period == id,
+                        onClick = { period = id },
+                        label = { Text(lbl) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = EmeraldPrimary,
+                            selectedLabelColor = Color.White
                         )
-                    }
+                    )
                 }
             }
-
             if (period == "kustom") {
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                val cal = Calendar.getInstance().apply { timeInMillis = customStartMillis }
-                                DatePickerDialog(context, { _, y, m, d ->
-                                    cal.set(y, m, d, 0, 0, 0)
-                                    customStartMillis = cal.timeInMillis
-                                }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Dari: ${formatDateId(customStartMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        OutlinedButton(
-                            onClick = {
-                                val cal = Calendar.getInstance().apply { timeInMillis = customEndMillis }
-                                DatePickerDialog(context, { _, y, m, d ->
-                                    cal.set(y, m, d, 0, 0, 0)
-                                    customEndMillis = cal.timeInMillis
-                                }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Sampai: ${formatDateId(customEndMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply { timeInMillis = customStartMillis }
+                            DatePickerDialog(context, { _, y, m, d ->
+                                cal.set(y, m, d, 0, 0, 0)
+                                customStartMillis = cal.timeInMillis
+                            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Dari: ${formatDateId(customStartMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    OutlinedButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply { timeInMillis = customEndMillis }
+                            DatePickerDialog(context, { _, y, m, d ->
+                                cal.set(y, m, d, 0, 0, 0)
+                                customEndMillis = cal.timeInMillis
+                            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Sampai: ${formatDateId(customEndMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
+        }
 
-            when (tabIndex) {
-                0 -> {
+        Crossfade(
+            targetState = tabIndex,
+            animationSpec = tween(100),
+            label = "laporanTabFade"
+        ) { currentSubTab ->
+            when (currentSubTab) {
+                0 -> LazyColumn(
+                    state = summaryListState,
+                    contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     item {
                         BentoCard(modifier = Modifier.fillMaxWidth()) {
                             Text("Laba Bersih", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -290,7 +305,11 @@ fun LaporanPengeluaranScreen(
                         }
                     }
                 }
-                1 -> {
+                1 -> LazyColumn(
+                    state = txListState,
+                    contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     if (filteredTx.isEmpty()) {
                         item {
                             EmptyStateBento(
@@ -330,7 +349,11 @@ fun LaporanPengeluaranScreen(
                         }
                     }
                 }
-                else -> {
+                else -> LazyColumn(
+                    state = expListState,
+                    contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     item {
                         Button(
                             onClick = {

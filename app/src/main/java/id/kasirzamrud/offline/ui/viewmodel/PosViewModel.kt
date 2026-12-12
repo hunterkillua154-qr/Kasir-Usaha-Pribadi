@@ -3,6 +3,7 @@ package id.kasirzamrud.offline.ui.viewmodel
 import android.app.Application
 import android.bluetooth.BluetoothDevice
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import id.kasirzamrud.offline.data.local.PosDatabase
@@ -25,11 +26,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
+@Immutable
 data class KasirUiState(
     val cart: List<CartLineDraft> = emptyList(),
     val buyerName: String = "",
@@ -42,6 +46,7 @@ data class KasirUiState(
     val lastCompletedTx: TransactionWithItems? = null
 )
 
+@Immutable
 data class PosMainState(
     val settings: StoreSettingsEntity = StoreSettingsEntity(),
     val categories: List<CategoryEntity> = emptyList(),
@@ -76,7 +81,8 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
             expenses = arr[5] as List<ExpenseEntity>,
             stockMovements = arr[6] as List<StockMovementEntity>
         )
-    }.flowOn(Dispatchers.Default)
+    }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, PosMainState())
 
     private val _kasir = MutableStateFlow(KasirUiState())
@@ -89,7 +95,7 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.ensureDefaultSettings()
         }
     }
@@ -142,7 +148,7 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun scanBarcodeAndAdd(code: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val found = repo.findProductByBarcode(code)
             if (found != null) {
                 addToCart(found)
@@ -203,7 +209,7 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
         val c = _kasir.value
         if (c.cart.isEmpty()) return
         val label = if (c.buyerName.isNotBlank()) "Pesanan ${c.buyerName}" else "Pesanan #${mainState.value.holdOrders.size + 1}"
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.saveHoldOrder(
                 label = label,
                 buyerName = c.buyerName,
@@ -217,24 +223,27 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resumeHoldOrder(order: HoldOrderEntity) {
-        val items = repo.parseHoldItems(order.itemsJson)
-        _kasir.value = KasirUiState(
-            cart = items,
-            buyerName = order.buyerName,
-            discountType = order.discountType,
-            discountInput = if (order.discountValue > 0) order.discountValue.toString() else "",
-            activeHoldId = order.id
-        )
+        viewModelScope.launch(Dispatchers.IO) {
+            val items = repo.parseHoldItems(order.itemsJson)
+            _kasir.value = KasirUiState(
+                cart = items,
+                buyerName = order.buyerName,
+                discountType = order.discountType,
+                discountInput = if (order.discountValue > 0) order.discountValue.toString() else "",
+                activeHoldId = order.id
+            )
+        }
     }
 
     fun deleteHoldOrder(id: String) {
-        viewModelScope.launch { repo.deleteHoldOrder(id) }
+        viewModelScope.launch(Dispatchers.IO) { repo.deleteHoldOrder(id) }
     }
 
     fun checkout() {
         val c = _kasir.value
         if (c.cart.isEmpty()) return
-        viewModelScope.launch {
+        val settingsSnapshot = mainState.value.settings
+        viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 repo.checkoutSale(
                     buyerName = c.buyerName,
@@ -244,7 +253,7 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
                     paymentMethod = c.paymentMethod,
                     cashReceived = c.cashInput.toLongOrNull() ?: 0L,
                     note = c.note,
-                    settings = mainState.value.settings,
+                    settings = settingsSnapshot,
                     resumeHoldId = c.activeHoldId
                 )
             }.onSuccess { completed ->
@@ -260,7 +269,7 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveProduct(product: ProductEntity) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             runCatching { repo.saveProduct(product) }
                 .onSuccess { _snackbarMessage.value = "Produk disimpan" }
                 .onFailure { _snackbarMessage.value = it.message }
@@ -268,14 +277,14 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteProduct(product: ProductEntity) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.deleteProduct(product)
             _snackbarMessage.value = "Produk dihapus"
         }
     }
 
     fun adjustStock(product: ProductEntity, isRestock: Boolean, value: Int, note: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             runCatching { repo.adjustStock(product, isRestock, value, note) }
                 .onSuccess { _snackbarMessage.value = "Stok diperbarui" }
                 .onFailure { _snackbarMessage.value = it.message }
@@ -283,7 +292,7 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveCategory(name: String, description: String, existingId: String? = null) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 repo.saveCategory(
                     CategoryEntity(
@@ -298,28 +307,28 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteCategory(cat: CategoryEntity) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.deleteCategory(cat)
             _snackbarMessage.value = "Kategori dihapus"
         }
     }
 
     fun updateSaleCorrection(tx: SaleTransactionEntity, items: List<SaleItemEntity>) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.updateSaleCorrection(tx, items)
             _snackbarMessage.value = "Transaksi dikoreksi dan stok disesuaikan"
         }
     }
 
     fun cancelSale(txId: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.cancelSale(txId)
             _snackbarMessage.value = "Transaksi dibatalkan dan stok dikembalikan"
         }
     }
 
     fun saveExpense(expense: ExpenseEntity) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             runCatching { repo.saveExpense(expense) }
                 .onSuccess { _snackbarMessage.value = "Pengeluaran dicatat" }
                 .onFailure { _snackbarMessage.value = it.message }
@@ -327,28 +336,28 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteExpense(expense: ExpenseEntity) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.deleteExpense(expense)
             _snackbarMessage.value = "Pengeluaran dihapus"
         }
     }
 
     fun saveSettings(settings: StoreSettingsEntity) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.saveSettings(settings)
             _snackbarMessage.value = "Pengaturan disimpan"
         }
     }
 
     fun loadDemoSeed() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.loadSeedDemoData()
             _snackbarMessage.value = "Data contoh demo berhasil dimuat"
         }
     }
 
     fun clearAllData() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.clearAllBusinessData()
             _kasir.value = KasirUiState()
             _snackbarMessage.value = "Seluruh data usaha berhasil dikosongkan"
@@ -356,8 +365,9 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun printToThermalBluetooth(device: BluetoothDevice, fullTx: TransactionWithItems) {
-        viewModelScope.launch {
-            val text = buildReceiptText(fullTx, mainState.value.settings)
+        val settingsSnapshot = mainState.value.settings
+        viewModelScope.launch(Dispatchers.IO) {
+            val text = buildReceiptText(fullTx, settingsSnapshot)
             ExportAndPrinterHelper.printThermal58mm(device, text)
                 .onSuccess { _snackbarMessage.value = "Struk dikirim ke printer 58mm" }
                 .onFailure { _snackbarMessage.value = "Gagal mencetak: ${it.message}" }
@@ -365,7 +375,7 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun backupDatabase(uri: Uri) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             ExportAndPrinterHelper.backupDatabaseToUri(getApplication(), db, uri)
                 .onSuccess { _snackbarMessage.value = "Backup database berhasil disimpan" }
                 .onFailure { _snackbarMessage.value = "Backup gagal: ${it.message}" }
@@ -373,11 +383,13 @@ class PosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun restoreDatabase(uri: Uri, onRestored: () -> Unit = {}) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             ExportAndPrinterHelper.restoreDatabaseFromUri(getApplication(), uri)
                 .onSuccess {
                     _snackbarMessage.value = "Restore berhasil! Memuat ulang aplikasi..."
-                    onRestored()
+                    withContext(Dispatchers.Main) {
+                        onRestored()
+                    }
                 }
                 .onFailure { _snackbarMessage.value = "Restore gagal: ${it.message}" }
         }

@@ -30,8 +30,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,10 +45,13 @@ import id.kasirzamrud.offline.ui.components.EmptyStateBento
 import id.kasirzamrud.offline.ui.theme.AlertAmber
 import id.kasirzamrud.offline.ui.theme.AlertAmberDark
 import id.kasirzamrud.offline.ui.theme.ChampagneGold
+import id.kasirzamrud.offline.ui.theme.DisplaySerifFamily
 import id.kasirzamrud.offline.ui.theme.EmeraldDeep
 import id.kasirzamrud.offline.ui.theme.EmeraldPrimary
+import id.kasirzamrud.offline.ui.theme.GreetingWarmFamily
 import id.kasirzamrud.offline.ui.theme.LocalIsDarkTheme
 import id.kasirzamrud.offline.ui.theme.MintSoft
+import id.kasirzamrud.offline.ui.theme.StoreTitleFamily
 import id.kasirzamrud.offline.ui.theme.WarmCreamBg
 import id.kasirzamrud.offline.ui.viewmodel.PosMainState
 import id.kasirzamrud.offline.util.formatRupiah
@@ -52,6 +59,23 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+private fun aestheticAmpersandText(text: String): AnnotatedString = buildAnnotatedString {
+    val parts = text.split("&")
+    parts.forEachIndexed { idx, part ->
+        append(part)
+        if (idx < parts.lastIndex) {
+            withStyle(
+                SpanStyle(
+                    fontFamily = DisplaySerifFamily,
+                    fontWeight = FontWeight.SemiBold
+                )
+            ) {
+                append("&")
+            }
+        }
+    }
+}
 
 @Composable
 fun DashboardScreen(
@@ -120,15 +144,23 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = state.settings.storeName,
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = aestheticAmpersandText(state.settings.storeName),
+                    fontFamily = StoreTitleFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    letterSpacing = 0.4.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Halo, ${state.settings.ownerName}",
-                    style = MaterialTheme.typography.headlineMedium
+                    text = aestheticAmpersandText("Halo, ${state.settings.ownerName}"),
+                    fontFamily = GreetingWarmFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 25.sp,
+                    lineHeight = 31.sp,
+                    letterSpacing = (-0.2).sp,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
             }
         }

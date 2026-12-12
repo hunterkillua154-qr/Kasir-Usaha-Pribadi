@@ -39,9 +39,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,7 +56,7 @@ import id.kasirzamrud.offline.ui.theme.EmeraldPrimary
 import id.kasirzamrud.offline.util.formatRupiah
 
 /**
- * Kartu Bento standar dengan sudut 26dp, bayangan halus, hairline emas pudar, dan efek tekan halus.
+ * Kartu Bento standar dengan sudut 26dp, hairline emas pudar, dan efek tekan GPU-only (0 rekomposisi).
  */
 @Composable
 fun BentoCard(
@@ -68,13 +70,17 @@ fun BentoCard(
     val cardModifier = if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val pressed by interactionSource.collectIsPressedAsState()
-        val scale by animateFloatAsState(
-            targetValue = if (pressed) 0.98f else 1f,
-            animationSpec = tween(65),
+        val scaleState = animateFloatAsState(
+            targetValue = if (pressed) 0.975f else 1f,
+            animationSpec = tween(50),
             label = "bentoScale"
         )
         modifier
-            .scale(scale)
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            }
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -249,22 +255,24 @@ fun FloatingBottomNavBar(
             ) {
                 PosDestination.entries.forEach { dest ->
                     val selected = currentRoute == dest.route
-                    val pillColor by animateColorAsState(
+                    val pillColorState = animateColorAsState(
                         targetValue = if (selected) activeColor.copy(alpha = 0.14f) else Color.Transparent,
-                        animationSpec = tween(90),
+                        animationSpec = tween(100),
                         label = "navPill"
                     )
-                    val tintColor by animateColorAsState(
-                        targetValue = if (selected) activeColor else inactiveColor,
-                        animationSpec = tween(90),
-                        label = "navTint"
-                    )
+                    val tintColor = if (selected) activeColor else inactiveColor
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(pillColor, RoundedCornerShape(20.dp))
+                            .drawBehind {
+                                val r = 20.dp.toPx()
+                                drawRoundRect(
+                                    color = pillColorState.value,
+                                    cornerRadius = CornerRadius(r, r)
+                                )
+                            }
                             .clickable { onSelect(dest) }
                             .padding(vertical = 6.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

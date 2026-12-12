@@ -1,5 +1,6 @@
 package id.kasirzamrud.offline.data.repository
 
+import androidx.compose.runtime.Immutable
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import id.kasirzamrud.offline.data.local.PosDatabase
@@ -16,6 +17,7 @@ import id.kasirzamrud.offline.util.todayInvoicePrefix
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
+@Immutable
 data class CartLineDraft(
     val productId: String,
     val name: String,

@@ -25,6 +25,14 @@ val BodySansFamily = FontFamily(
     Font(R.font.poppins_semibold, FontWeight.SemiBold)
 )
 
+val StoreTitleFamily = FontFamily(
+    Font(R.font.cormorant_garamond_semibold, FontWeight.SemiBold)
+)
+
+val GreetingWarmFamily = FontFamily(
+    Font(R.font.fraunces_warm_semibold, FontWeight.SemiBold)
+)
+
 val KasirTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = DisplaySerifFamily,

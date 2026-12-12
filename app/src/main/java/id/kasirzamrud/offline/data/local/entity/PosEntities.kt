@@ -1,5 +1,6 @@
 package id.kasirzamrud.offline.data.local.entity
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -10,6 +11,7 @@ import androidx.room.Relation
 /**
  * Tabel kategori produk.
  */
+@Immutable
 @Entity(tableName = "categories")
 data class CategoryEntity(
     @PrimaryKey val id: String,
@@ -21,6 +23,7 @@ data class CategoryEntity(
 /**
  * Tabel produk usaha pribadi.
  */
+@Immutable
 @Entity(
     tableName = "products",
     indices = [Index("categoryId"), Index("barcode")]
@@ -42,6 +45,7 @@ data class ProductEntity(
 /**
  * Header transaksi penjualan. Nama pembeli hanya teks bebas (tanpa tabel pelanggan tetap).
  */
+@Immutable
 @Entity(tableName = "sale_transactions", indices = [Index("createdAt")])
 data class SaleTransactionEntity(
     @PrimaryKey val id: String,
@@ -66,6 +70,7 @@ data class SaleTransactionEntity(
 /**
  * Rincian item per transaksi penjualan.
  */
+@Immutable
 @Entity(
     tableName = "sale_items",
     foreignKeys = [
@@ -91,6 +96,7 @@ data class SaleItemEntity(
     val subtotal: Long
 )
 
+@Immutable
 data class TransactionWithItems(
     @Embedded val transaction: SaleTransactionEntity,
     @Relation(
@@ -103,6 +109,7 @@ data class TransactionWithItems(
 /**
  * Pesanan disimpan sementara (Hold Order) untuk dilanjutkan nanti.
  */
+@Immutable
 @Entity(tableName = "hold_orders")
 data class HoldOrderEntity(
     @PrimaryKey val id: String,
@@ -117,6 +124,7 @@ data class HoldOrderEntity(
 /**
  * Pengeluaran operasional usaha (belanja bahan, listrik, kemasan, dll).
  */
+@Immutable
 @Entity(tableName = "expenses", indices = [Index("dateMillis")])
 data class ExpenseEntity(
     @PrimaryKey val id: String,
@@ -131,6 +139,7 @@ data class ExpenseEntity(
 /**
  * Riwayat pergerakan stok per produk.
  */
+@Immutable
 @Entity(tableName = "stock_movements", indices = [Index("productId"), Index("createdAt")])
 data class StockMovementEntity(
     @PrimaryKey val id: String,
@@ -146,6 +155,7 @@ data class StockMovementEntity(
 /**
  * Pengaturan profil usaha tunggal, pajak layanan, PIN opsional, dan tema.
  */
+@Immutable
 @Entity(tableName = "store_settings")
 data class StoreSettingsEntity(
     @PrimaryKey val id: Int = 1,

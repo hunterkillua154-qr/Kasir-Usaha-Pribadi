@@ -845,6 +845,12 @@ private fun KasirProductGridCard(
     val isDark = LocalIsDarkTheme.current
     val outOfStock = product.stock <= 0
     val lowStock = product.stock > 0 && product.stock <= product.minStock
+    val placeholderBrush = remember(isDark) {
+        Brush.linearGradient(
+            if (isDark) listOf(Color(0xFF1B3728), Color(0xFF13261C))
+            else listOf(MintSoft, Color(0xFFFAF7F0))
+        )
+    }
 
     BentoCard(
         modifier = Modifier
@@ -868,12 +874,7 @@ private fun KasirProductGridCard(
                     .fillMaxWidth()
                     .height(86.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.linearGradient(
-                            if (isDark) listOf(Color(0xFF1B3728), Color(0xFF13261C))
-                            else listOf(MintSoft, Color(0xFFFAF7F0))
-                        )
-                    ),
+                    .background(placeholderBrush),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

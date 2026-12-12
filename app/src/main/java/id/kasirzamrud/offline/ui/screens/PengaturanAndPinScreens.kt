@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,9 @@ import id.kasirzamrud.offline.ui.theme.EmeraldPrimary
 import id.kasirzamrud.offline.ui.viewmodel.PosMainState
 import id.kasirzamrud.offline.ui.viewmodel.PosViewModel
 import id.kasirzamrud.offline.util.ExportAndPrinterHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PengaturanScreen(
@@ -64,6 +68,7 @@ fun PengaturanScreen(
     bottomPadding: Dp = 112.dp
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val primaryAccent = MaterialTheme.colorScheme.primary
     val errorColor = MaterialTheme.colorScheme.error
 
@@ -82,8 +87,12 @@ fun PengaturanScreen(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            val savedPath = ExportAndPrinterHelper.copyUriToInternalFile(context, uri, "logo")
-            form = form.copy(logoUri = savedPath ?: uri.toString())
+            scope.launch(Dispatchers.IO) {
+                val savedPath = ExportAndPrinterHelper.copyUriToInternalFile(context, uri, "logo")
+                withContext(Dispatchers.Main) {
+                    form = form.copy(logoUri = savedPath ?: uri.toString())
+                }
+            }
         }
     }
 

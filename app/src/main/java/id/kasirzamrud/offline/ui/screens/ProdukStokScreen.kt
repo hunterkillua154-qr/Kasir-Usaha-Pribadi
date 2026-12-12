@@ -3,6 +3,8 @@ package id.kasirzamrud.offline.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +85,9 @@ import id.kasirzamrud.offline.ui.viewmodel.PosViewModel
 import id.kasirzamrud.offline.util.ExportAndPrinterHelper
 import id.kasirzamrud.offline.util.formatDateTimeId
 import id.kasirzamrud.offline.util.formatRupiah
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 @Composable
@@ -112,6 +119,13 @@ fun ProdukStokScreen(
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var deletingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
 
+    val categoryNameMap = remember(state.categories) {
+        state.categories.associate { it.id to it.name }
+    }
+    val prodListState = rememberLazyListState()
+    val catListState = rememberLazyListState()
+    val moveListState = rememberLazyListState()
+
     val filteredProducts = remember(state.products, search, filterCatId) {
         val q = search.trim()
         state.products.filter { p ->
@@ -133,12 +147,18 @@ fun ProdukStokScreen(
             Tab(selected = tabIndex == 2, onClick = { tabIndex = 2 }, text = { Text("Riwayat Stok") })
         }
 
-        when (tabIndex) {
-            0 -> {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomPadding),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+        Crossfade(
+            targetState = tabIndex,
+            animationSpec = tween(100),
+            label = "produkTabFade"
+        ) { currentSubTab ->
+            when (currentSubTab) {
+                0 -> {
+                    LazyColumn(
+                        state = prodListState,
+                        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomPadding),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
@@ -235,7 +255,7 @@ fun ProdukStokScreen(
                         }
                     } else {
                         items(filteredProducts, key = { it.id }) { p ->
-                            val catName = state.categories.find { it.id == p.categoryId }?.name ?: "Umum"
+                            val catName = categoryNameMap[p.categoryId] ?: "Umum"
                             BentoCard(modifier = Modifier.fillMaxWidth()) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -319,11 +339,12 @@ fun ProdukStokScreen(
                     }
                 }
             }
-            1 -> {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomPadding),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                1 -> {
+                    LazyColumn(
+                        state = catListState,
+                        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomPadding),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                     item {
                         Button(
                             onClick = {
@@ -382,11 +403,12 @@ fun ProdukStokScreen(
                     }
                 }
             }
-            else -> {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomPadding),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                else -> {
+                    LazyColumn(
+                        state = moveListState,
+                        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomPadding),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                     item {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             item {
@@ -450,6 +472,7 @@ fun ProdukStokScreen(
                     }
                 }
             }
+        }
         }
     }
 
@@ -624,6 +647,7 @@ private fun ProductFormDialog(
 ) {
     val context = LocalContext.current
     val errorColor = MaterialTheme.colorScheme.error
+    val scope = rememberCoroutineScope()
 
     var name by remember { mutableStateOf(existing?.name ?: initialName ?: "") }
     var categoryId by remember { mutableStateOf(existing?.categoryId ?: categories.firstOrNull()?.id.orEmpty()) }
@@ -640,8 +664,12 @@ private fun ProductFormDialog(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            val savedPath = ExportAndPrinterHelper.copyUriToInternalFile(context, uri, "prod")
-            photoUri = savedPath ?: uri.toString()
+            scope.launch(Dispatchers.IO) {
+                val savedPath = ExportAndPrinterHelper.copyUriToInternalFile(context, uri, "prod")
+                withContext(Dispatchers.Main) {
+                    photoUri = savedPath ?: uri.toString()
+                }
+            }
         }
     }
 
